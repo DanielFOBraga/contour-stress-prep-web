@@ -1,0 +1,18 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# System generated or IDE workspace files
+.system_generated/
+scratch/
+task.md
+walkthrough.md
+implementation_plan.md
+deployment_guide.md
+*.log

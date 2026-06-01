@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contour Method - Pré-Processamento Avançado</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- CDNs: Pyodide (Wasm Python) e Plotly.js (WebGL 3D Charts) -->
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.26.1/full/pyodide.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Custom CSS Stylesheet -->
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- Global Console Error Interceptor for Visual Debugging -->
+    <script>
+        window.addEventListener('error', function(e) {
+            const errDiv = document.createElement('div');
+            errDiv.style.position = 'fixed';
+            errDiv.style.top = '20px';
+            errDiv.style.left = '50%';
+            errDiv.style.transform = 'translateX(-50%)';
+            errDiv.style.background = 'rgba(244, 63, 94, 0.95)';
+            errDiv.style.color = '#ffffff';
+            errDiv.style.padding = '16px 24px';
+            errDiv.style.borderRadius = '8px';
+            errDiv.style.border = '1px solid #ef4444';
+            errDiv.style.boxShadow = '0 10px 30px rgba(0,0,0,0.5)';
+            errDiv.style.zIndex = '999999';
+            errDiv.style.fontFamily = 'Courier New, monospace';
+            errDiv.style.fontSize = '13px';
+            errDiv.style.maxWidth = '85%';
+            errDiv.style.maxHeight = '80vh';
+            errDiv.style.overflowY = 'auto';
+            errDiv.style.whiteSpace = 'pre-wrap';
+            errDiv.innerHTML = '<div style="display:flex; justify-content:space-between; margin-bottom:8px;">' +
+                '<strong style="color:#ffe4e6; font-size:14px;">🚨 ERRO DE EXECUÇÃO DETETADO</strong>' +
+                '<button onclick="this.parentElement.parentElement.remove()" style="background:none; border:none; color:#fff; cursor:pointer; font-weight:bold; font-size:16px;">&times;</button>' +
+                '</div>' +
+                '<div style="line-height:1.5;">' + e.message + '</div>' +
+                '<div style="color:#fecdd3; font-size:11px; margin-top:8px; border-top:1px solid rgba(255,255,255,0.1); padding-top:6px;">Ficheiro: ' + e.filename + ' | Linha: ' + e.lineno + '</div>';
+            document.body.appendChild(errDiv);
+        });
+        
+        window.addEventListener('unhandledrejection', function(e) {
+            const errDiv = document.createElement('div');
+            errDiv.style.position = 'fixed';
+            errDiv.style.top = '20px';
+            errDiv.style.left = '50%';
+            errDiv.style.transform = 'translateX(-50%)';
+            errDiv.style.background = 'rgba(244, 63, 94, 0.95)';
+            errDiv.style.color = '#ffffff';
+            errDiv.style.padding = '16px 24px';
+            errDiv.style.borderRadius = '8px';
+            errDiv.style.border = '1px solid #ef4444';
+            errDiv.style.boxShadow = '0 10px 30px rgba(0,0,0,0.5)';
+            errDiv.style.zIndex = '999999';
+            errDiv.style.fontFamily = 'Courier New, monospace';
+            errDiv.style.fontSize = '13px';
+            errDiv.style.maxWidth = '85%';
+            errDiv.style.maxHeight = '80vh';
+            errDiv.style.overflowY = 'auto';
+            errDiv.style.whiteSpace = 'pre-wrap';
+            
+            let errMsg = e.reason ? (e.reason.message || e.reason) : 'Erro assíncrono desconhecido';
+            let errStack = e.reason && e.reason.stack ? e.reason.stack : '';
+            
+            errDiv.innerHTML = '<div style="display:flex; justify-content:space-between; margin-bottom:8px;">' +
+                '<strong style="color:#ffe4e6; font-size:14px;">🚨 ERRO DE PROMESSA DETETADO (WASM/ASYNC)</strong>' +
+                '<button onclick="this.parentElement.parentElement.remove()" style="background:none; border:none; color:#fff; cursor:pointer; font-weight:bold; font-size:16px;">&times;</button>' +
+                '</div>' +
+                '<div style="line-height:1.5; font-weight:bold;">' + errMsg + '</div>' +
+                (errStack ? '<div style="color:#fecdd3; font-size:11px; margin-top:8px; border-top:1px solid rgba(255,255,255,0.1); padding-top:6px; font-family:Courier, monospace; font-size:10px; max-height:150px; overflow-y:auto;">' + errStack + '</div>' : '');
+            document.body.appendChild(errDiv);
+        });
+    </script>
+</head>
+<body>
+
+    <!-- Loading Overlay (Pyodide Initialization) -->
+    <div id="loading-overlay" class="overlay">
+        <div class="loader-card glassmorphic animate-fade-in">
+            <div class="logo-spinner">
+                <i data-lucide="cpu" class="spinner-icon"></i>
+            </div>
+            <h2 id="loading-title">A Inicializar o Motor Wasm...</h2>
+            <p id="loading-status">A carregar o ambiente Python em segundo plano. Por favor, aguarde...</p>
+            <div class="progress-container">
+                <div id="loading-progress" class="progress-bar" style="width: 15%"></div>
+            </div>
+            <span class="loading-sub">Isso garante 100% de precisão matemática sem instalar servidores locais.</span>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="app-container">
+        
+        <!-- Header / Navigation Bar -->
+        <header class="app-header glassmorphic">
+            <div class="header-logo">
+                <div class="logo-icon">
+                    <i data-lucide="activity" class="glow-icon"></i>
+                </div>
+                <div>
+                    <h1 class="font-outfit">ContourStress <span class="badge">Web</span></h1>
+                    <p class="subtitle" data-localize="header-subtitle">Pré-Processamento do Contour Method para Tensões Residuais</p>
+                </div>
+            </div>
+            
+            <div class="header-actions">
+                <!-- Language Toggle Button -->
+                <button id="lang-btn" class="btn btn-secondary btn-icon">
+                    <i data-lucide="languages"></i>
+                    <span id="lang-label">PT / EN</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Stepper Component (Visual Wizard Path) -->
+        <div class="stepper-wrapper glassmorphic">
+            <div class="stepper">
+                <div class="step active" id="step-node-1" onclick="navigateToStep(1)">
+                    <div class="step-icon">1</div>
+                    <span class="step-text" data-localize="step1-title">Importar</span>
+                </div>
+                <div class="step" id="step-node-2" onclick="navigateToStep(2)">
+                    <div class="step-icon">2</div>
+                    <span class="step-text" data-localize="step2-title">Limpeza</span>
+                </div>
+                <div class="step" id="step-node-3" onclick="navigateToStep(3)">
+                    <div class="step-icon">3</div>
+                    <span class="step-text" data-localize="step3-title">Alinhamento</span>
+                </div>
+                <div class="step" id="step-node-4" onclick="navigateToStep(4)">
+                    <div class="step-icon">4</div>
+                    <span class="step-text" data-localize="step4-title">Malha FEM</span>
+                </div>
+                <div class="step" id="step-node-5" onclick="navigateToStep(5)">
+                    <div class="step-icon">5</div>
+                    <span class="step-text" data-localize="step5-title">Suavização</span>
+                </div>
+                <div class="step" id="step-node-6" onclick="navigateToStep(6)">
+                    <div class="step-icon">6</div>
+                    <span class="step-text" data-localize="step6-title">Exportar</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Dashboard Content -->
+        <main class="dashboard-grid">
+            
+            <!-- Left Side Controls Panel -->
+            <section class="controls-panel glassmorphic">
+                <div class="panel-header">
+                    <i data-lucide="sliders" class="panel-icon"></i>
+                    <h2 data-localize="panel-controls-title">Configurações e Parâmetros</h2>
+                </div>
+                
+                <div class="panel-body">
+                    
+                    <!-- STEP 1: IMPORT CONTROLS -->
+                    <div id="controls-step-1" class="step-content active">
+                        <div class="info-box">
+                            <i data-lucide="info" class="info-icon"></i>
+                            <p data-localize="s1-info">Selecione os ficheiros de medição de nuvens de pontos correspondentes aos dois lados da face cortada (Lado A e Lado B).</p>
+                        </div>
+                        
+                        <div class="control-group">
+                            <h3 data-localize="s1-load-method">Método de Carregamento</h3>
+                            <div class="btn-toggle-group">
+                                <button id="btn-mode-demo" class="btn btn-toggle active" onclick="setImportMode('demo')">
+                                    <i data-lucide="sparkles"></i>
+                                    <span data-localize="mode-demo">Dados de Demonstração</span>
+                                </button>
+                                <button id="btn-mode-upload" class="btn btn-toggle" onclick="setImportMode('upload')">
+                                    <i data-lucide="upload"></i>
+                                    <span data-localize="mode-upload">Carregar Ficheiros</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Demo Mode Options -->
+                        <div id="demo-options" class="toggle-subpanel active animate-slide-down">
+                            <div class="control-group">
+                                <label for="demo-dataset" data-localize="s1-select-demo">Selecionar Provete de Exemplo</label>
+                                <select id="demo-dataset" class="form-control" onchange="loadDemoDataset()">
+                                    <option value="standard" data-localize="demo-std">Provete Retangular Padrão (265x45 mm)</option>
+                                    <option value="small" data-localize="demo-sml">Mini-Provete Compacto (105x32 mm)</option>
+                                </select>
+                            </div>
+                            <button class="btn btn-primary btn-full" id="btn-load-demo" onclick="triggerLoadDemo()">
+                                <i data-lucide="play"></i>
+                                <span data-localize="btn-load-demo">Carregar Dados Demo</span>
+                            </button>
+                        </div>
+
+                        <!-- Upload Mode Options -->
+                        <div id="upload-options" class="toggle-subpanel animate-slide-down">
+                            <div class="upload-dropzone" onclick="document.getElementById('file-a').click()">
+                                <i data-lucide="file-text" class="upload-icon"></i>
+                                <div>
+                                    <h4 data-localize="upload-side-a">Lado A (Nuvem de Pontos)</h4>
+                                    <p data-localize="upload-hint">Arraste ou clique para selecionar (.csv, .xlsx)</p>
+                                </div>
+                                <input type="file" id="file-a" class="hidden-input" accept=".csv,.xlsx,.xls" onchange="handleFileUpload('a')">
+                                <div id="status-a" class="file-status unselected" data-localize="no-file">Sem ficheiro</div>
+                            </div>
+                            
+                            <div class="upload-dropzone" onclick="document.getElementById('file-b').click()">
+                                <i data-lucide="file-text" class="upload-icon"></i>
+                                <div>
+                                    <h4 data-localize="upload-side-b">Lado B (Nuvem de Pontos)</h4>
+                                    <p data-localize="upload-hint">Arraste ou clique para selecionar (.csv, .xlsx)</p>
+                                </div>
+                                <input type="file" id="file-b" class="hidden-input" accept=".csv,.xlsx,.xls" onchange="handleFileUpload('b')">
+                                <div id="status-b" class="file-status unselected" data-localize="no-file">Sem ficheiro</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- STEP 2: CROP & CLEAN CONTROLS -->
+                    <div id="controls-step-2" class="step-content">
+                        <div class="info-box">
+                            <i data-lucide="info" class="info-icon"></i>
+                            <p data-localize="s2-info">Recorte as margens da medição e estabeleça as caixas de exclusão para remover ruídos na linha de corte.</p>
+                        </div>
+                        
+                        <div class="control-group">
+                            <div class="slider-header">
+                                <label for="slider-xmin" data-localize="xmin">X Mínimo</label>
+                                <div class="slider-input-container">
+                                    <input type="number" id="input-xmin" class="slider-input" step="0.5" min="0" value="0" onchange="updateCropFromInput('xmin')">
+                                    <span class="input-suffix">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" id="slider-xmin" class="slider" min="0" max="200" step="0.5" value="0" oninput="updateCropBounds()">
+                        </div>
+                        
+                        <div class="control-group">
+                            <div class="slider-header">
+                                <label for="slider-xmax" data-localize="xmax">X Máximo</label>
+                                <div class="slider-input-container">
+                                    <input type="number" id="input-xmax" class="slider-input" step="0.5" min="0" value="105" onchange="updateCropFromInput('xmax')">
+                                    <span class="input-suffix">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" id="slider-xmax" class="slider" min="0" max="300" step="0.5" value="105" oninput="updateCropBounds()">
+                        </div>
+
+                        <div class="hr-divider"></div>
+
+                        <div class="control-group">
+                            <div class="slider-header">
+                                <label for="slider-ymin" data-localize="ymin">Y Mínimo</label>
+                                <div class="slider-input-container">
+                                    <input type="number" id="input-ymin" class="slider-input" step="0.5" min="0" value="0" onchange="updateCropFromInput('ymin')">
+                                    <span class="input-suffix">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" id="slider-ymin" class="slider" min="0" max="100" step="0.5" value="0" oninput="updateCropBounds()">
+                        </div>
+                        
+                        <div class="control-group">
+                            <div class="slider-header">
+                                <label for="slider-ymax" data-localize="ymax">Y Máximo</label>
+                                <div class="slider-input-container">
+                                    <input type="number" id="input-ymax" class="slider-input" step="0.5" min="0" value="32" onchange="updateCropFromInput('ymax')">
+                                    <span class="input-suffix">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" id="slider-ymax" class="slider" min="0" max="100" step="0.5" value="32" oninput="updateCropBounds()">
+                        </div>
+
+                        <div class="hr-divider"></div>
+
+                        <h3 data-localize="exclusion-zones">Zonas de Exclusão (X)</h3>
+                        <div class="control-group">
+                            <div class="slider-header">
+                                <label for="slider-excl-min" data-localize="excl-min">Início Exclusão</label>
+                                <div class="slider-input-container">
+                                    <input type="number" id="input-excl-min" class="slider-input" step="0.5" min="-1" value="-1" onchange="updateExclusionFromInput('min')">
+                                    <span class="input-suffix">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" id="slider-excl-min" class="slider" min="-1" max="150" step="0.5" value="-1" oninput="updateExclusionBounds()">
+                        </div>
+                        <div class="control-group">
+                            <div class="slider-header">
+                                <label for="slider-excl-max" data-localize="excl-max">Fim Exclusão</label>
+                                <div class="slider-input-container">
+                                    <input type="number" id="input-excl-max" class="slider-input" step="0.5" min="-1" value="-1" onchange="updateExclusionFromInput('max')">
+                                    <span class="input-suffix">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" id="slider-excl-max" class="slider" min="-1" max="150" step="0.5" value="-1" oninput="updateExclusionBounds()">
+                        </div>
+                    </div>
+
+                    <!-- STEP 3: ALIGNMENT CONTROLS -->
+                    <div id="controls-step-3" class="step-content">
+                        <div class="info-box">
+                            <i data-lucide="info" class="info-icon"></i>
+                            <p data-localize="s3-info">Ajuste dos planos de referência utilizando a Decomposição em Valores Singulares (SVD). Os pontos são transladados e rodados para que o plano de corte fique posicionado em Z=0.</p>
+                        </div>
+                        
+                        <div class="alignment-stats card-sub">
+                            <h4 data-localize="align-status-title">Resultados de Alinhamento SVD</h4>
+                            <div class="stat-row">
+                                <span data-localize="centroid">Centróide:</span>
+                                <span id="svd-centroid" class="monospace">--</span>
+                            </div>
+                            <div class="stat-row">
+                                <span data-localize="plane-eq">Equação do Plano:</span>
+                                <span id="svd-plane-eq" class="monospace">Z = aX + bY + c</span>
+                            </div>
+                            <div class="stat-row">
+                                <span data-localize="plane-normal">Vetor Normal:</span>
+                                <span id="svd-normal" class="monospace">--</span>
+                            </div>
+                        </div>
+
+                        <div class="control-group">
+                            <label data-localize="s3-mirror-y">Espelhamento (Face A)</label>
+                            <p class="control-hint" data-localize="s3-mirror-hint">Inverte automaticamente o eixo Y na Face A para compensar o acoplamento espelhado do corte.</p>
+                            <div class="toggle-switch active">
+                                <span class="toggle-status" data-localize="active">Ativo</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- STEP 4: FEM MESH CONTROLS -->
+                    <div id="controls-step-4" class="step-content">
+                        <div class="info-box">
+                            <i data-lucide="info" class="info-icon"></i>
+                            <p data-localize="s4-info">Carregue a malha do modelo de Elementos Finitos (Abaqus) para mapear os relaxamentos de tensão nos nós corretos.</p>
+                        </div>
+
+                        <div class="control-group">
+                            <h3 data-localize="s4-load-method">Nós do Elemento Finito</h3>
+                            <div class="btn-toggle-group">
+                                <button id="btn-fem-synthetic" class="btn btn-toggle active" onclick="setFemMode('synthetic')">
+                                    <i data-lucide="sparkles"></i>
+                                    <span data-localize="mode-synthetic">Malha Sintética</span>
+                                </button>
+                                <button id="btn-fem-upload" class="btn btn-toggle" onclick="setFemMode('upload')">
+                                    <i data-lucide="upload"></i>
+                                    <span data-localize="mode-upload">Ficheiros Abaqus</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Synthetic Mesh Options -->
+                        <div id="fem-synthetic-options" class="toggle-subpanel active animate-slide-down">
+                            <div class="control-group">
+                                <label for="synth-nodes-count" data-localize="s4-density">Densidade de Nós</label>
+                                <select id="synth-nodes-count" class="form-control" onchange="generateSyntheticFemNodes()">
+                                    <option value="1000">1,000 nós (Fácil / Rápido)</option>
+                                    <option value="5000">5,000 nós (Média Definição)</option>
+                                    <option value="15000">15,000 nós (Alta Resolução)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Abaqus Upload Options -->
+                        <div id="fem-upload-options" class="toggle-subpanel animate-slide-down">
+                            <div class="upload-dropzone small-dropzone" onclick="document.getElementById('file-fem-nodes').click()">
+                                <i data-lucide="database" class="upload-icon"></i>
+                                <div>
+                                    <h4 data-localize="nodes-file">Ficheiro de Nós (nodes.inp)</h4>
+                                    <p data-localize="nodes-file-hint">Define todos os nós (*.inp, *.txt)</p>
+                                </div>
+                                <input type="file" id="file-fem-nodes" class="hidden-input" accept=".inp,.txt" onchange="handleFemUpload('nodes')">
+                                <div id="status-fem-nodes" class="file-status unselected" data-localize="no-file">Sem ficheiro</div>
+                            </div>
+                            
+                            <div class="upload-dropzone small-dropzone" onclick="document.getElementById('file-fem-surface').click()">
+                                <i data-lucide="grid" class="upload-icon"></i>
+                                <div>
+                                    <h4 data-localize="surface-file">Superfície Set (surface.inp)</h4>
+                                    <p data-localize="surface-file-hint">Define IDs da face cortada (*.inp, *.txt)</p>
+                                </div>
+                                <input type="file" id="file-fem-surface" class="hidden-input" accept=".inp,.txt" onchange="handleFemUpload('surface')">
+                                <div id="status-fem-surface" class="file-status unselected" data-localize="no-file">Sem ficheiro</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- STEP 5: SPLINE SMOOTHING CONTROLS -->
+                    <div id="controls-step-5" class="step-content">
+                        <div class="info-box">
+                            <i data-lucide="info" class="info-icon"></i>
+                            <p data-localize="s5-info">Ajuste os parâmetros da Spline Bivariada. Aumentar a suavização (s) reduz ruídos, mas arredonda picos de tensão locais.</p>
+                        </div>
+                        
+                        <div class="control-group">
+                            <div class="slider-header">
+                                <label for="slider-spline-s" data-localize="spline-s">Fator de Suavização (s)</label>
+                                <input type="number" id="input-spline-s" class="slider-input text-cyan font-bold" step="0.001" min="0.000" max="0.500" value="0.02" onchange="updateSplineFromInput('s')">
+                            </div>
+                            <input type="range" id="slider-spline-s" class="slider slider-cyan" min="0.00" max="0.50" step="0.002" value="0.02" oninput="updateSplineParameters()">
+                            <p class="control-hint" data-localize="s-hint">Valor zero força a spline a interpolar exatamente todos os pontos medidos.</p>
+                        </div>
+                        
+                        <div class="control-group">
+                            <div class="slider-header">
+                                <label for="slider-spline-k" data-localize="spline-k">Grau do Polinómio (k)</label>
+                                <input type="number" id="input-spline-k" class="slider-input text-cyan font-bold" step="1" min="1" max="5" value="3" onchange="updateSplineFromInput('k')">
+                            </div>
+                            <input type="range" id="slider-spline-k" class="slider slider-cyan" min="1" max="5" step="1" value="3" oninput="updateSplineParameters()">
+                            <p class="control-hint" data-localize="k-hint">k=3 representa uma Spline Cúbica (curvatura contínua estável).</p>
+                        </div>
+                        
+                        <!-- Explicit Compute Spline Button -->
+                        <div class="control-group" style="margin-top: 10px; margin-bottom: 5px;">
+                            <button id="btn-compute-spline" class="btn btn-primary btn-full animate-pulse" onclick="calculateAndPlotSplineSmoothing()">
+                                <i data-lucide="play"></i>
+                                <span data-localize="btn-compute-spline">Calcular Suavização Spline</span>
+                            </button>
+                        </div>
+
+                        <div class="hr-divider"></div>
+
+                        <!-- Real-time GOF Indicator Gauge -->
+                        <div class="gof-indicator">
+                            <h4 data-localize="gof-score">Qualidade do Ajuste (Goodness-of-Fit)</h4>
+                            <div class="gof-gauge-box">
+                                <div class="gof-ring">
+                                    <svg viewBox="0 0 36 36" class="circular-chart">
+                                        <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                        <path id="gof-value-ring" class="circle-fill" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                    </svg>
+                                    <div id="gof-value-text" class="gof-text font-outfit">--%</div>
+                                </div>
+                            </div>
+                            <p class="control-hint text-center" data-localize="gof-hint">Abaixo de 95% indica perda excessiva de dados físicos. Acima de 99.8% indica interpolação de ruído.</p>
+                        </div>
+                    </div>
+
+                    <!-- STEP 6: EXPORT CONTROLS -->
+                    <div id="controls-step-6" class="step-content">
+                        <div class="info-box success-box">
+                            <i data-lucide="check-circle" class="info-icon"></i>
+                            <p data-localize="s6-info">Todo o processamento geométrico foi concluído com sucesso. Transfira os resultados finais abaixo.</p>
+                        </div>
+                        
+                        <div class="control-group">
+                            <button class="btn btn-success btn-full btn-lg animate-pulse" onclick="downloadAbaqusBoundaryFile()">
+                                <i data-lucide="download"></i>
+                                <span data-localize="btn-dl-abaqus">Descarregar displacement.inp</span>
+                            </button>
+                            <p class="control-hint" data-localize="dl-abaqus-hint">Ficheiro de condições de fronteira Abaqus contendo os deslocamentos prescritos nos nós.</p>
+                        </div>
+                        
+                        <div class="control-group">
+                            <button class="btn btn-primary btn-full" onclick="downloadProcessReport()">
+                                <i data-lucide="file-text"></i>
+                                <span data-localize="btn-dl-report">Relatório de Sumário (.txt)</span>
+                            </button>
+                        </div>
+
+                        <div class="control-group">
+                            <button class="btn btn-secondary btn-full" onclick="exportPlotsImages()">
+                                <i data-lucide="image"></i>
+                                <span data-localize="btn-dl-images">Exportar Gráficos PNG</span>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+                
+                <!-- Navigation Stepper Buttons -->
+                <div class="panel-footer">
+                    <button id="btn-prev" class="btn btn-secondary" onclick="prevStep()" disabled>
+                        <i data-lucide="chevron-left"></i>
+                        <span data-localize="btn-prev">Anterior</span>
+                    </button>
+                    <button id="btn-next" class="btn btn-primary" onclick="nextStep()">
+                        <span data-localize="btn-next">Seguinte</span>
+                        <i data-lucide="chevron-right"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Right Side Visualization Area -->
+            <section class="visualizer-panel glassmorphic">
+                <div class="panel-header">
+                    <div class="header-tab-group">
+                        <div class="tab-item active" id="tab-chart-main" onclick="setActiveChartTab('main')">
+                            <i data-lucide="view-3d"></i>
+                            <span id="tab-label-main" data-localize="tab-3d-view">Modelo 3D Interativo</span>
+                        </div>
+                        <div class="tab-item" id="tab-chart-secondary" onclick="setActiveChartTab('secondary')">
+                            <i data-lucide="area-chart"></i>
+                            <span id="tab-label-sec" data-localize="tab-residuals">Desvios de Ajuste</span>
+                        </div>
+                    </div>
+                    <div class="visualizer-controls">
+                        <button class="btn btn-secondary btn-icon-small" onclick="reset3DCamera()" title="Reset Camera">
+                            <i data-lucide="refresh-cw"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Plot Area -->
+                <div class="visualizer-body">
+                    <!-- Standard Loading Spinner inside Plot Container -->
+                    <div id="plot-loader" class="plot-loader hidden">
+                        <div class="spinner"></div>
+                        <span id="processing-math" data-localize="processing-math">A processar geometria...</span>
+                    </div>
+                    <div id="plotly-container" class="plot-container"></div>
+                    <div id="plotly-individual-container" class="plot-individual-container hidden">
+                        <div id="plotly-sub-a" class="sub-plot-container"></div>
+                        <div id="plotly-sub-b" class="sub-plot-container"></div>
+                    </div>
+                    <div id="plotly-container-sec" class="plot-container hidden"></div>
+                </div>
+                
+                <!-- Quick Dashboard HUD/Footer -->
+                <div class="visualizer-footer">
+                    <div class="hud-item">
+                        <span class="hud-label" data-localize="hud-side-a">Lado A:</span>
+                        <span id="hud-points-a" class="hud-value font-bold text-blue">-- pts</span>
+                    </div>
+                    <div class="hud-item">
+                        <span class="hud-label" data-localize="hud-side-b">Lado B:</span>
+                        <span id="hud-points-b" class="hud-value font-bold text-red">-- pts</span>
+                    </div>
+                    <div class="hud-item">
+                        <span class="hud-label" data-localize="hud-mesh">Malha Grid:</span>
+                        <span id="hud-grid-dim" class="hud-value font-bold text-purple">265 &times; 45</span>
+                    </div>
+                    <div class="hud-item">
+                        <span class="hud-label" data-localize="hud-nodes">Nós FEM:</span>
+                        <span id="hud-fem-count" class="hud-value font-bold text-green">--</span>
+                    </div>
+                </div>
+            </section>
+        </main>
+        
+        <!-- App Footer -->
+        <footer class="app-footer">
+            <p>&copy; 2026 ContourStress Web Assistant. Desenvolvido para medições mecânicas de precisão.</p>
+            <div class="footer-links">
+                <span class="version-badge">v1.0.0 (Pyodide Wasm Engine)</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Core App JS Files with Cache-Busting -->
+    <script src="demoData.js?v=1.0.5"></script>
+    <script src="pythonEngine.js?v=1.0.5"></script>
+    <script src="app.js?v=1.0.5"></script>
+</body>
+</html>

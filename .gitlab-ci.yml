@@ -1,0 +1,18 @@
+# Pipeline de CI/CD para Alojamento no GitLab Pages
+# Publica automaticamente a aplicação estática sempre que é feito um push para a branch main
+
+image: alpine:latest
+
+pages:
+  stage: deploy
+  script:
+    # O GitLab Pages requer que os ficheiros públicos estejam numa pasta chamada "public"
+    - mkdir .public
+    - cp -r * .public || true
+    # Evita loop de cópia da própria pasta se ela já existir
+    - mv .public public
+  artifacts:
+    paths:
+      - public
+  only:
+    - main
