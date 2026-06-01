@@ -34,17 +34,6 @@ Se pretender correr a aplicação offline ou localmente no seu computador:
 3. A aplicação abrirá automaticamente o seu navegador predefinido no endereço:
    👉 **`http://localhost:8000`**
 
----
-
-## 🌎 Alojamento Web Gratuito (GitHub Pages)
-
-Como a aplicação é 100% cliente-side, pode publicá-la gratuitamente no GitHub Pages em segundos:
-
-1. Crie um repositório no seu GitHub chamado `contour-stress-web`.
-2. Adicione este repositório como `remote` e envie o seu código (`git push`).
-3. Vá a **Settings > Pages** no GitHub, selecione a branch `main` e clique em **Save**.
-4. O seu projeto ficará disponível no endereço público:
-   👉 `https://O-SEU-UTILIZADOR.github.io/contour-stress-web/`
 
 ---
 
