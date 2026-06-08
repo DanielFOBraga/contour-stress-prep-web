@@ -16,3 +16,6 @@ walkthrough.md
 implementation_plan.md
 deployment_guide.md
 *.log
+
+# Git configuration and setup scripts
+Configurar_Git.bat

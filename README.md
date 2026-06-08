@@ -21,22 +21,27 @@ A aplicação foi desenhada com uma estética *cyber dark*, utilizando *glassmor
 
 ## 🛠️ Como Executar Localmente
 
-Se pretender correr a aplicação offline ou localmente no seu computador:
+Se pretender correr a aplicação offline ou localmente no seu computador, existem duas formas simples:
 
-1. Abra uma consola (PowerShell ou Terminal) na pasta do projeto:
+### Opção 1: Atalho Rápido (Windows)
+1. Dê um duplo clique no ficheiro **`Iniciar_ContourStress.bat`** na raiz da pasta `contour-stress-web`.
+2. O servidor local será iniciado e a aplicação abrirá automaticamente no seu navegador.
+3. Mantenha a janela do terminal aberta enquanto utiliza a aplicação e feche-a ou prima `Ctrl+C` para parar.
+
+### Opção 2: Linha de Comandos (Qualquer Sistema Operativo)
+1. Abra um terminal na pasta do projeto:
    ```bash
    cd contour-stress-web
    ```
-2. Inicie o micro-servidor local em Python (incluído no projeto):
+2. Inicie o micro-servidor local em Python:
    ```bash
    python serve.py
    ```
 3. A aplicação abrirá automaticamente o seu navegador predefinido no endereço:
    👉 **`http://localhost:8000`**
 
-
 ---
 
 ## 📜 Licença
 
-Este projeto é de código aberto para fins académicos, de investigação e desenvolvimento industrial.
+Este projeto está licenciado sob a **Apache License 2.0**. Consulte o ficheiro [LICENSE](LICENSE) para obter mais detalhes.
